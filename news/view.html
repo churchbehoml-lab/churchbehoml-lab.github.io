@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Новость прихода — Храм Всех Святых (Бегомль)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../styles.css?v=6">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="../" class="brand">
+        <div class="brand-emblem" aria-hidden="true">☦</div>
+        <div>
+          <div class="brand-text-title">Храм Всех Святых · Бегомль</div>
+          <span class="brand-text-sub">Русская Православная Церковь Московского Патриархата Белорусского Экзархата</span>
+        </div>
+      </a>
+      <nav class="main-nav">
+        <a href="../#news">← Все новости</a>
+        <a href="../#schedule">Расписание</a>
+        <a href="../#about">О храме</a>
+        <a href="../#gallery">Фотогалерея сейчас</a>
+        <a href="../#clergy">Настоятель</a>
+        <a href="../#contacts">Контакты</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="section">
+    <div class="container">
+      <div style="max-width:820px;margin:0 auto 18px;">
+        <a href="../#news" style="font-weight:600;">← Ко всем новостям прихода</a>
+      </div>
+      <article class="article-shell" id="articleContainer">
+        <p style="color:var(--text-muted);">Загрузка записи...</p>
+      </article>
+    </div>
+  </main>
+
+  <script>
+  (function () {
+    function esc(s) {
+      return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+    function fmtDate(iso) {
+      if (!iso) return '';
+      var m = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+      var p = String(iso).split('-');
+      if (p.length !== 3) return iso;
+      var idx = parseInt(p[1], 10) - 1;
+      return parseInt(p[2], 10) + ' ' + (m[idx] || p[1]) + ' ' + p[0] + ' г.';
+    }
+    function fixAsset(src) {
+      if (!src) return '../images/chapel-current.jpg';
+      if (src.startsWith('http') || src.startsWith('data:')) return src;
+      return '../' + src.replace(/^\/+/, '');
+    }
+    var params = new URLSearchParams(window.location.search);
+    var slug = params.get('id') || '';
+    fetch('../data/site-data.json?t=' + Date.now())
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        var art = (data.news || []).find(function (n) { return n.id === slug; });
+        var box = document.getElementById('articleContainer');
+        if (!art) {
+          box.innerHTML = '<h1>Запись не найдена</h1><p><a href="../#news">Вернуться ко всем новостям</a></p>';
+          return;
+        }
+        document.title = art.title + ' — Храм Всех Святых (Бегомль)';
+        var paras = String(art.content || '').split(/\n\s*\n/).filter(Boolean).map(function (p) {
+          return '<p>' + esc(p).replace(/\n/g, '<br>') + '</p>';
+        }).join('');
+        var shareUrl = encodeURIComponent(window.location.href);
+        var shareTxt = encodeURIComponent(art.title + ' — Храм Всех Святых (Бегомль)');
+        box.innerHTML =
+          '<div style="display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap;">' +
+            '<span style="background:var(--gold-soft);color:#6b4e1b;padding:4px 12px;border-radius:99px;font-size:0.8rem;font-weight:700;">' + esc(art.category || 'Приходская жизнь') + '</span>' +
+            '<span style="color:var(--text-muted);font-size:0.9rem;">' + esc(fmtDate(art.date)) + '</span>' +
+          '</div>' +
+          '<h1 style="font-family:var(--font-serif);font-size:clamp(1.85rem,3.4vw,2.55rem);line-height:1.18;color:var(--bg-dark);">' + esc(art.title) + '</h1>' +
+          (art.image ? '<img src="' + esc(fixAsset(art.image)) + '" alt="' + esc(art.title) + '" class="article-hero-img">' : '') +
+          '<div class="article-content">' + paras + '</div>' +
+          '<div class="share-row">' +
+            '<span style="font-size:0.9rem;color:var(--text-muted);margin-right:6px;">Поделиться с прихожанами:</span>' +
+            '<a class="btn-sm" href="viber://forward?text=' + shareTxt + '%20' + shareUrl + '">Viber</a>' +
+            '<a class="btn-sm" target="_blank" rel="noopener" href="https://t.me/share/url?url=' + shareUrl + '&text=' + shareTxt + '">Telegram</a>' +
+          '</div>';
+      })
+      .catch(function () {
+        document.getElementById('articleContainer').innerHTML = '<p>Не удалось загрузить новость. <a href="../">На главную</a></p>';
+      });
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Кабинет настоятеля — Храм Всех Святых (Бегомль) — Приход храма Всех Святых г.п. Бегомль</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="../styles.css?v=3">
+</head>
+<body class="admin-body">
+  <header class="admin-topbar">
+    <div class="container admin-topbar-inner">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span style="font-size:1.3rem;">☦</span>
+        <div>
+          <strong style="font-size:1.08rem;">Кабинет настоятеля</strong>
+          <div style="font-size:0.8rem;color:var(--gold-light);">Храм Всех Святых (Бегомль) — Приход храма Всех Святых г.п. Бегомль</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <a href="../" class="btn-sm" style="background:rgba(255,255,255,0.14);color:#fff;border-color:rgba(255,255,255,0.3);">← На сайт храма</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="admin-container">
+    <!-- LOGIN SCREEN -->
+    <section id="adminLoginSection" class="admin-card" style="max-width:480px;margin:40px auto;">
+      <h1 style="font-family:var(--font-serif);font-size:1.9rem;color:var(--bg-dark);margin-bottom:8px;">Вход в Кабинет настоятеля</h1>
+      <p style="color:var(--text-muted);font-size:0.95rem;margin-bottom:20px;">
+        Введите пароль настоятеля, чтобы опубликовать новость, прикрепить фотографию или обновить сведения о храме.
+      </p>
+      <form id="loginForm" autocomplete="off">
+        <div class="form-group">
+          <label class="form-label" for="loginPassword">Пароль</label>
+          <input type="password" id="loginPassword" class="form-input" placeholder="Введите пароль..." autocomplete="new-password" required>
+        </div>
+        <button type="submit" class="btn-publish">Войти в кабинет</button>
+      </form>
+    </section>
+
+    <!-- DASHBOARD -->
+    <section id="adminDashboardSection" style="display:none;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+        <p style="color:var(--text-muted);font-size:0.95rem;">
+          Все изменения сразу сохраняются на сайте и автоматически попадают в карту поиска для Google.
+        </p>
+        <button type="button" id="logoutBtn" class="btn-sm">Выйти из кабинета</button>
+      </div>
+
+      
+      <div id="ghSetupBox" class="admin-card" style="background:#fffdf6;border:2px solid #d4a74a;margin-bottom:18px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div>
+            <strong style="color:#6b4e1b;font-size:1.02rem;">🔗 Связь с вашим GitHub для сохранения новостей</strong>
+            <div id="ghStatusText" style="font-size:0.88rem;color:#5c4a28;margin-top:3px;">Подключите 1 раз ключ GitHub, чтобы кнопка «Опубликовать» сохраняла записи прямо на сайт.</div>
+          </div>
+          <button type="button" id="toggleGhFormBtn" class="btn-sm">Настроить ключ GitHub</button>
+        </div>
+        <div id="ghFormInner" style="display:none;margin-top:14px;padding-top:14px;border-top:1px solid #ead8ad;">
+          <p style="font-size:0.88rem;color:#4f432b;line-height:1.55;margin-bottom:10px;">
+            Делается <strong>только 1 раз</strong>: откройте <a href="https://github.com/settings/tokens/new?scopes=repo&description=BegomlHramAdmin" target="_blank" rel="noopener" style="font-weight:700;text-decoration:underline;">эту страницу GitHub ↗</a> → прокрутите вниз и нажмите зелёную кнопку <strong>Generate token</strong> → скопируйте появившийся код <code>ghp_...</code> и вставьте ниже:
+          </p>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:10px;">
+            <div>
+              <label class="form-hint">Репозиторий (определяется сам):</label>
+              <input type="text" id="ghRepoInput" class="form-input" placeholder="логин/имя-репозитория">
+            </div>
+            <div>
+              <label class="form-hint">Ключ GitHub (ghp_...):</label>
+              <input type="password" id="ghTokenInput" class="form-input" placeholder="ghp_...">
+            </div>
+          </div>
+          <button type="button" id="saveGhConfigBtn" class="btn btn-gold">💾 Сохранить связь с GitHub</button>
+        </div>
+      </div>
+      <div class="admin-tabs">
+        <button type="button" class="admin-tab-btn active" data-tab="tabNews">📰 Новости</button>
+        <button type="button" class="admin-tab-btn" data-tab="tabSchedule">🕯 Расписание</button>
+        <button type="button" class="admin-tab-btn" data-tab="tabSettings">🏛 Сведения и реквизиты</button>
+      </div>
+
+      <!-- TAB 1: NEWS -->
+      <div id="tabNews" class="admin-tab-pane">
+        <div class="admin-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:10px;">
+            <h2 id="newsFormHeading" style="font-family:var(--font-serif);font-size:1.75rem;color:var(--bg-dark);">Опубликовать новую запись</h2>
+            <button type="button" id="cancelEditNewsBtn" class="btn-sm" style="display:none;">Отменить редактирование</button>
+          </div>
+          <form id="newsForm">
+            <div class="form-group">
+              <label class="form-label" for="newsTitle">1. Заголовок новости</label>
+              <input type="text" id="newsTitle" class="form-input" placeholder="Например: Праздничная Литургия в день Введения во храм Пресвятой Богородицы" required>
+            </div>
+
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;">
+              <div class="form-group">
+                <label class="form-label" for="newsCategory">2. Рубрика</label>
+                <select id="newsCategory" class="form-select">
+                  <option value="Приходская жизнь">Приходская жизнь</option>
+                  <option value="Праздник">Праздник</option>
+                  <option value="Объявление">Объявление</option>
+                  <option value="Восстановление храма">Восстановление храма</option>
+                  <option value="Воскресная школа">Воскресная школа</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="newsDate">3. Дата публикации</label>
+                <input type="date" id="newsDate" class="form-input" required>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">4. Фотография к новости</label>
+              <span class="form-hint">Нажмите кнопку ниже, чтобы выбрать снимок из галереи телефона или компьютера (фото сожмётся автоматически для быстрой загрузки):</span>
+              <label class="photo-upload-box" style="display:block;">
+                <div style="font-size:1.08rem;font-weight:700;color:var(--bg-dark);margin-bottom:6px;">
+                  📷 Выбрать фото с телефона или компьютера
+                </div>
+                <input type="file" id="newsPhotoInput" accept="image/*" style="margin-top:6px;">
+              </label>
+              <div style="margin-top:12px;">
+                <label class="form-hint" for="newsPresetImage">Или выберите готовое фото храма (если новой фотографии нет):</label>
+                <select id="newsPresetImage" class="form-select">
+                  <option value="/images/chapel-current.jpg">Действующий храм-часовня Рождества Богородицы</option>
+                  <option value="/images/hram-summer-hi.jpg">Исторический храм Всех Святых (летом)</option>
+                  <option value="/images/hram-winter.jpg">Храм Всех Святых (зимой)</option>
+                  <option value="/images/hram-1900.jpg">Архивное фото храма (1900 г.)</option>
+                </select>
+              </div>
+              <img id="newsPhotoPreview" src="../images/chapel-current.jpg" alt="Предпросмотр" class="photo-preview-img">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="newsContent">5. Текст новости</label>
+              <span class="form-hint">Пишите обычным текстом, разделяя абзацы пустой строкой:</span>
+              <textarea id="newsContent" class="form-textarea" placeholder="Дорогие братья и сестры!..." required></textarea>
+            </div>
+
+            <button type="submit" id="newsSubmitBtn" class="btn-publish">✓ Опубликовать новость на сайте</button>
+          </form>
+        </div>
+
+        <div class="admin-card">
+          <h3 style="font-family:var(--font-serif);font-size:1.5rem;color:var(--bg-dark);margin-bottom:14px;">Уже опубликованные новости</h3>
+          <div id="adminNewsList"></div>
+        </div>
+      </div>
+
+      <!-- TAB 2: SCHEDULE -->
+      <div id="tabSchedule" class="admin-tab-pane" style="display:none;">
+        <div class="admin-card">
+          <h2 style="font-family:var(--font-serif);font-size:1.75rem;color:var(--bg-dark);margin-bottom:14px;">Редактирование расписания служб</h2>
+          <div class="form-group">
+            <label class="form-label" for="scheduleNoteInput">Верхняя строка-пояснение над расписанием</label>
+            <input type="text" id="scheduleNoteInput" class="form-input" placeholder="Например: Расписание на седмицу с 23 по 29 ноября...">
+          </div>
+          <div id="scheduleRowsWrap"></div>
+          <div style="margin-bottom:20px;">
+            <button type="button" id="addScheduleRowBtn" class="btn btn-secondary">+ Добавить ещё один день / службу</button>
+          </div>
+          <button type="button" id="saveScheduleBtn" class="btn-publish">💾 Сохранить расписание на сайте</button>
+        </div>
+      </div>
+
+      <!-- TAB 3: SETTINGS & REQUISITES -->
+      <div id="tabSettings" class="admin-tab-pane" style="display:none;">
+        <form id="settingsForm" class="admin-card">
+          <h2 style="font-family:var(--font-serif);font-size:1.75rem;color:var(--bg-dark);margin-bottom:16px;">Важное объявление и контакты прихода</h2>
+
+          <div class="form-group" style="background:var(--gold-soft);padding:16px;border-radius:10px;">
+            <label style="display:flex;align-items:center;gap:10px;font-weight:700;cursor:pointer;margin-bottom:10px;">
+              <input type="checkbox" id="setBannerEnabled" style="width:20px;height:20px;">
+              Показывать полоску важного объявления в самом верху сайта
+            </label>
+            <input type="text" id="setBannerText" class="form-input" placeholder="Текст важного объявления (например, время праздничной службы)">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="setRectorName">Настоятель храма</label>
+            <input type="text" id="setRectorName" class="form-input">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="setRectorBio">Краткие сведения о служении настоятеля</label>
+            <textarea id="setRectorBio" class="form-textarea" style="min-height:95px;"></textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="setPhone">Контактный телефон (для прихожан и записи на требы)</label>
+            <input type="text" id="setPhone" class="form-input" placeholder="+375 (29) ...">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="setEmail">Электронная почта</label>
+            <input type="text" id="setEmail" class="form-input">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="setAddress">Почтовый адрес храма</label>
+            <input type="text" id="setAddress" class="form-input">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="setOpenHours">Когда открыт храм</label>
+            <input type="text" id="setOpenHours" class="form-input">
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;">
+            <div class="form-group">
+              <label class="form-label" for="setViber">Ссылка на группу в Viber (если есть)</label>
+              <input type="text" id="setViber" class="form-input" placeholder="https://invite.viber.com/...">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="setTelegram">Ссылка на Telegram-канал (если есть)</label>
+              <input type="text" id="setTelegram" class="form-input" placeholder="https://t.me/...">
+            </div>
+          </div>
+
+          <hr style="margin:24px 0;border:none;border-top:1px solid var(--border);">
+          <h3 style="font-family:var(--font-serif);font-size:1.55rem;color:var(--bg-dark);margin-bottom:14px;">Банковские реквизиты и ЕРИП (на восстановление храма)</h3>
+          <div class="form-group">
+            <label class="form-label" for="donRecipient">Наименование получателя</label>
+            <input type="text" id="donRecipient" class="form-input">
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;">
+            <div class="form-group">
+              <label class="form-label" for="donBank">Банк</label>
+              <input type="text" id="donBank" class="form-input">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="donBic">БИК банка</label>
+              <input type="text" id="donBic" class="form-input">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="donUnp">УНП прихода</label>
+              <input type="text" id="donUnp" class="form-input">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="donIban">Расчётный счёт (28 знаков, формат BY...)</label>
+            <input type="text" id="donIban" class="form-input">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="donPurpose">Назначение платежа</label>
+            <input type="text" id="donPurpose" class="form-input">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="donErip">Путь оплаты в дереве ЕРИП</label>
+            <input type="text" id="donErip" class="form-input">
+          </div>
+
+          <button type="submit" class="btn-publish">💾 Сохранить сведения и реквизиты</button>
+        </form>
+
+        <div class="admin-card">
+          <h3 style="font-family:var(--font-serif);font-size:1.55rem;color:var(--bg-dark);margin-bottom:14px;">Фотогалерея храма</h3>
+          <div class="form-group">
+            <label class="form-label">Добавить новую фотографию в галерею</label>
+            <input type="file" id="galPhotoInput" accept="image/*" class="form-input" style="margin-bottom:10px;">
+            <input type="text" id="galTitle" class="form-input" placeholder="Название снимка" style="margin-bottom:10px;">
+            <input type="text" id="galCaption" class="form-input" placeholder="Короткое пояснение под фото (необязательно)" style="margin-bottom:10px;">
+            <button type="button" id="addGalleryBtn" class="btn btn-secondary">+ Загрузить в фотогалерею</button>
+          </div>
+          <div id="adminGalleryList"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="adminToast" class="toast" role="status" aria-live="polite"></div>
+  <script src="admin-gh.js?v=1"></script>
+</body>
+</html>
