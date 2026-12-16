@@ -83,6 +83,10 @@
     if (eposBtn) {
       copyText(eposBtn.dataset.epos || '30729-1-1', eposBtn, '✓ Счёт 30729-1-1 скопирован!');
     }
+    const mirBtn = e.target && e.target.closest && e.target.closest('#russiaMirPayBtn');
+    if (mirBtn && navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(mirBtn.dataset.epos || '30729-1-1').catch(function () {});
+    }
   });
 
   const copyCoordsBtn = document.getElementById('copyCoordsBtn');
