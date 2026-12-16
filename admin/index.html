@@ -132,7 +132,30 @@
             </div>
 
             <div class="form-group">
-              <label class="form-label" for="newsContent">5. Текст новости</label>
+              <label class="form-label">5. Видео к новости (необязательно)</label>
+              <span class="form-hint">Можно прикрепить видеоролик с телефона или компьютера (MP4, MOV, WebM до 70 МБ) либо вставить ссылку на YouTube / VK Видео / Rutube:</span>
+              <label class="photo-upload-box" style="display:block;border-color:#c9a659;background:#fffdf7;">
+                <div style="font-size:1.08rem;font-weight:700;color:var(--bg-dark);margin-bottom:6px;">
+                  🎬 Выбрать видео с телефона или компьютера
+                </div>
+                <input type="file" id="newsVideoInput" accept="video/mp4,video/webm,video/quicktime,video/*" style="margin-top:6px;">
+              </label>
+              <div style="margin-top:10px;">
+                <label class="form-hint" for="newsVideoUrlInput">Или вставьте ссылку на видео (YouTube, VK Видео, Rutube — если ролик очень большой):</label>
+                <input type="url" id="newsVideoUrlInput" class="form-input" placeholder="https://...">
+              </div>
+              <div id="newsVideoProgressWrap" style="display:none;margin-top:10px;background:#ece4d2;border-radius:99px;height:12px;overflow:hidden;">
+                <div id="newsVideoProgressBar" style="width:0%;height:100%;background:var(--gold);transition:width 0.2s;"></div>
+              </div>
+              <div id="newsVideoStatus" style="font-size:0.88rem;color:var(--bg-dark);margin-top:6px;font-weight:600;"></div>
+              <div id="newsVideoPreviewWrap" style="display:none;margin-top:10px;">
+                <video id="newsVideoPreview" controls playsinline preload="metadata" style="width:100%;max-height:320px;border-radius:10px;background:#0f1822;display:block;"></video>
+                <button type="button" id="clearNewsVideoBtn" class="btn-sm btn-danger" style="margin-top:8px;">✕ Убрать видео из записи</button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="newsContent">6. Текст новости</label>
               <span class="form-hint">Пишите обычным текстом, разделяя абзацы пустой строкой:</span>
               <textarea id="newsContent" class="form-textarea" placeholder="Дорогие братья и сестры!..." required></textarea>
             </div>
@@ -263,6 +286,6 @@
   </main>
 
   <div id="adminToast" class="toast" role="status" aria-live="polite"></div>
-  <script src="admin-gh.js?v=1"></script>
+  <script src="admin-gh.js?v=2"></script>
 </body>
 </html>

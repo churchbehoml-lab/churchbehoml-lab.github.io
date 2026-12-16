@@ -78,6 +78,13 @@
     });
   }
 
+  document.addEventListener('click', function (e) {
+    const eposBtn = e.target && e.target.closest && e.target.closest('#copyEposBtn');
+    if (eposBtn) {
+      copyText(eposBtn.dataset.epos || '30729-1-1', eposBtn, '✓ Счёт 30729-1-1 скопирован!');
+    }
+  });
+
   const copyCoordsBtn = document.getElementById('copyCoordsBtn');
   if (copyCoordsBtn) {
     copyCoordsBtn.addEventListener('click', function () {
@@ -121,22 +128,32 @@
     .then(function (data) {
       if (!data) return;
 
-      // 1. News cards
+      // 1. News cards (with direct video player support!)
+      function isDirectVid(v) {
+        return Boolean(v && (/^\/?uploads\//i.test(v) || /\.(mp4|webm|mov|m4v)(\?|$)/i.test(v)));
+      }
       var newsGrid = document.querySelector('.news-grid');
       if (newsGrid && Array.isArray(data.news)) {
         newsGrid.innerHTML = data.news.map(function (n) {
           var sum = n.summary || (String(n.content || '').replace(/\s+/g, ' ').slice(0, 175) + '...');
           var link = 'news/view.html?id=' + encodeURIComponent(n.id);
+          var hasVid = Boolean(n.video);
+          var mediaHtml = (hasVid && isDirectVid(n.video))
+            ? '<div class="news-card-img-wrap" style="background:#0f1822;">' +
+                '<video src="' + esc(relImg(n.video)) + '" poster="' + esc(relImg(n.image)) + '" controls playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover;display:block;"></video>' +
+                '<span class="news-category" style="pointer-events:none;">🎬 ' + esc(n.category || 'Приходская жизнь') + '</span>' +
+              '</div>'
+            : '<a href="' + link + '" class="news-card-img-wrap">' +
+                '<img src="' + esc(relImg(n.image)) + '" alt="' + esc(n.title) + '" loading="lazy">' +
+                '<span class="news-category">' + (hasVid ? '🎬 ' : '') + esc(n.category || 'Приходская жизнь') + '</span>' +
+              '</a>';
           return '<article class="news-card">' +
-            '<a href="' + link + '" class="news-card-img-wrap">' +
-              '<img src="' + esc(relImg(n.image)) + '" alt="' + esc(n.title) + '" loading="lazy">' +
-              '<span class="news-category">' + esc(n.category || 'Приходская жизнь') + '</span>' +
-            '</a>' +
+            mediaHtml +
             '<div class="news-card-body">' +
               '<div class="news-date">' + esc(fmtDate(n.date)) + '</div>' +
               '<h3 class="news-card-title"><a href="' + link + '">' + esc(n.title) + '</a></h3>' +
               '<p class="news-summary">' + esc(sum) + '</p>' +
-              '<a href="' + link + '" class="news-read-more">Читать полностью →</a>' +
+              '<a href="' + link + '" class="news-read-more">' + (hasVid ? 'Читать и смотреть видео →' : 'Читать полностью →') + '</a>' +
             '</div></article>';
         }).join('') || '<p style="text-align:center;grid-column:1/-1;">Новостей пока нет.</p>';
       }
@@ -232,9 +249,28 @@
           'БИК: ' + (d.bic || ''),
           'Счёт (IBAN): ' + (d.iban || ''),
           'УНП: ' + (d.unp || ''),
-          'Назначение платежа: ' + (d.purpose || '')
-        ].join('\n');
+          'Назначение платежа: ' + (d.purpose || ''),
+          d.eripPath ? ('Оплата через ЕРИП: ' + d.eripPath) : ''
+        ].filter(Boolean).join('\n');
         copyReqBtn.setAttribute('data-requisites', copyTxt);
+        var existingEpos = document.getElementById('copyEposBtn');
+        var eposMatch = String(d.eripPath || '').match(/\b(\d{4,6}-\d+-\d+)\b/);
+        if (eposMatch) {
+          if (!existingEpos) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn btn-secondary';
+            btn.style.cssText = 'width:100%;margin-top:10px;';
+            btn.id = 'copyEposBtn';
+            copyReqBtn.insertAdjacentElement('afterend', btn);
+            existingEpos = btn;
+          }
+          existingEpos.setAttribute('data-epos', eposMatch[1]);
+          existingEpos.textContent = '💳 Скопировать лицевой счёт E-POS: ' + eposMatch[1];
+          existingEpos.style.display = '';
+        } else if (existingEpos) {
+          existingEpos.style.display = 'none';
+        }
       }
     })
     .catch(function () {});

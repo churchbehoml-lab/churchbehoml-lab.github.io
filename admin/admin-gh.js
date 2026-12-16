@@ -10,6 +10,9 @@
   var siteState = null;
   var editingNewsId = null;
   var pendingNewsDataUrl = null;
+  var pendingVideoFile = null;
+  var pendingVideoAutoFrame = null;
+  var editingRemovedVideo = false;
 
   function showToast(msg, isError) {
     if (!toastEl) return;
@@ -143,6 +146,117 @@
     return '/' + repoPath;
   }
 
+  function fileToBase64(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function (ev) {
+        var s = String(ev.target.result || '');
+        var comma = s.indexOf(',');
+        if (comma === -1) return reject(new Error('Не удалось прочитать видеофайл'));
+        resolve(s.slice(comma + 1));
+      };
+      reader.onerror = function () { reject(new Error('Ошибка чтения видеофайла')); };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function uploadVideoFileToGitHub(file, onProgress) {
+    var tok = localStorage.getItem(GH_TOKEN_KEY) || '';
+    var repo = detectDefaultRepo();
+    if (!tok || !repo) {
+      var f = document.getElementById('ghFormInner');
+      if (f) f.style.display = 'block';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      throw new Error('Сначала подключите ключ GitHub в жёлтой плашке сверху');
+    }
+    var maxBytes = 72 * 1024 * 1024; // ~72 MB raw -> < 100 MB base64 JSON limit on GitHub API
+    if (file.size > maxBytes) {
+      throw new Error('Видео весит ' + (file.size / (1024 * 1024)).toFixed(1) + ' МБ (максимум для прямой загрузки — 70 МБ). Чуть подрежьте длину ролика или вставьте ссылку на YouTube / VK Видео / Rutube.');
+    }
+    var origName = String(file.name || 'video.mp4').toLowerCase();
+    var extMatch = origName.match(/\.(mp4|webm|mov|m4v)$/);
+    var ext = extMatch ? extMatch[1] : 'mp4';
+    var fileName = 'video-' + Date.now() + '-' + Math.floor(Math.random() * 900 + 100) + '.' + ext;
+    var repoPath = 'uploads/' + fileName;
+
+    if (onProgress) onProgress(5, 'Подготовка видеофайла...');
+    var b64 = await fileToBase64(file);
+    var payload = JSON.stringify({
+      message: 'Видео к новости: ' + fileName,
+      content: b64
+    });
+
+    return new Promise(function (resolve, reject) {
+      var xhr = new XMLHttpRequest();
+      xhr.open('PUT', 'https://api.github.com/repos/' + repo + '/contents/' + repoPath, true);
+      xhr.setRequestHeader('Authorization', 'Bearer ' + tok);
+      xhr.setRequestHeader('Accept', 'application/vnd.github+json');
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.upload.onprogress = function (ev) {
+        if (ev.lengthComputable && onProgress) {
+          var pct = Math.min(98, Math.max(8, Math.round((ev.loaded / ev.total) * 100)));
+          var mbTotal = (file.size / (1024 * 1024)).toFixed(1);
+          var mbDone = ((file.size * (ev.loaded / ev.total)) / (1024 * 1024)).toFixed(1);
+          onProgress(pct, 'Загрузка видео на сайт: ' + pct + '% (' + mbDone + ' из ' + mbTotal + ' МБ)...');
+        }
+      };
+      xhr.onload = function () {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          if (onProgress) onProgress(100, 'Видео успешно загружено!');
+          resolve('/' + repoPath);
+        } else {
+          var errMsg = 'Ошибка загрузки видео (' + xhr.status + ')';
+          try {
+            var j = JSON.parse(xhr.responseText);
+            if (j && j.message) errMsg = j.message;
+          } catch (_) {}
+          reject(new Error(errMsg));
+        }
+      };
+      xhr.onerror = function () {
+        reject(new Error('Обрыв сети при отправке видео. Проверьте интернет и попробуйте снова.'));
+      };
+      xhr.send(payload);
+    });
+  }
+
+  function captureVideoFrame(file) {
+    return new Promise(function (resolve) {
+      try {
+        var url = URL.createObjectURL(file);
+        var vid = document.createElement('video');
+        vid.preload = 'metadata';
+        vid.muted = true;
+        vid.playsInline = true;
+        var done = false;
+        function finish(res) {
+          if (done) return;
+          done = true;
+          try { URL.revokeObjectURL(url); } catch (_) {}
+          resolve(res);
+        }
+        setTimeout(function () { finish(null); }, 4000);
+        vid.onloadeddata = function () {
+          try { vid.currentTime = Math.min(0.6, (vid.duration || 1) * 0.25); } catch (_) { finish(null); }
+        };
+        vid.onseeked = function () {
+          try {
+            var w = vid.videoWidth || 640, h = vid.videoHeight || 360;
+            if (w > 1280) { h = Math.round((h * 1280) / w); w = 1280; }
+            var c = document.createElement('canvas');
+            c.width = w; c.height = h;
+            c.getContext('2d').drawImage(vid, 0, 0, w, h);
+            finish(c.toDataURL('image/jpeg', 0.82));
+          } catch (_) { finish(null); }
+        };
+        vid.onerror = function () { finish(null); };
+        vid.src = url;
+      } catch (_) {
+        resolve(null);
+      }
+    });
+  }
+
   function compressImageFile(file, maxWidth, quality) {
     maxWidth = maxWidth || 1280;
     quality = quality || 0.82;
@@ -214,8 +328,23 @@
     }
     document.getElementById('loginPassword').value = '';
     try {
-      var r = await fetch('../data/site-data.json?t=' + Date.now(), { cache: 'no-store' });
-      siteState = await r.json();
+      var tok = localStorage.getItem(GH_TOKEN_KEY) || '';
+      var repo = detectDefaultRepo();
+      var loaded = null;
+      if (tok && repo) {
+        try {
+          var ghRes = await fetch('https://api.github.com/repos/' + repo + '/contents/data/site-data.json?t=' + Date.now(), {
+            headers: { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github.raw+json' },
+            cache: 'no-store'
+          });
+          if (ghRes.ok) loaded = await ghRes.json();
+        } catch (_) {}
+      }
+      if (!loaded) {
+        var r = await fetch('../data/site-data.json?t=' + Date.now(), { cache: 'no-store' });
+        loaded = await r.json();
+      }
+      siteState = loaded;
       loginSection.style.display = 'none';
       dashboardSection.style.display = 'block';
       updateGhBanner();
@@ -236,10 +365,18 @@
     dashboardSection.style.display = 'none';
   });
 
-  // Photo preview
+  // Photo & Video preview
   var newsPhotoInput = document.getElementById('newsPhotoInput');
   var newsPresetImage = document.getElementById('newsPresetImage');
   var newsPhotoPreview = document.getElementById('newsPhotoPreview');
+  var newsVideoInput = document.getElementById('newsVideoInput');
+  var newsVideoUrlInput = document.getElementById('newsVideoUrlInput');
+  var newsVideoPreviewWrap = document.getElementById('newsVideoPreviewWrap');
+  var newsVideoPreview = document.getElementById('newsVideoPreview');
+  var newsVideoStatus = document.getElementById('newsVideoStatus');
+  var newsVideoProgressWrap = document.getElementById('newsVideoProgressWrap');
+  var newsVideoProgressBar = document.getElementById('newsVideoProgressBar');
+  var clearNewsVideoBtn = document.getElementById('clearNewsVideoBtn');
 
   newsPhotoInput.addEventListener('change', async function () {
     if (!newsPhotoInput.files || !newsPhotoInput.files[0]) return;
@@ -259,12 +396,66 @@
     }
   });
 
+  if (newsVideoInput) {
+    newsVideoInput.addEventListener('change', async function () {
+      if (!newsVideoInput.files || !newsVideoInput.files[0]) return;
+      var f = newsVideoInput.files[0];
+      var mb = (f.size / (1024 * 1024)).toFixed(1);
+      if (f.size > 72 * 1024 * 1024) {
+        showToast('Видео весит ' + mb + ' МБ (максимум 70 МБ). Чуть обрежьте ролик или укажите ссылку YouTube / VK Видео.', true);
+        newsVideoInput.value = '';
+        return;
+      }
+      pendingVideoFile = f;
+      editingRemovedVideo = false;
+      if (newsVideoUrlInput) newsVideoUrlInput.value = '';
+      if (newsVideoPreview && newsVideoPreviewWrap) {
+        newsVideoPreview.src = URL.createObjectURL(f);
+        newsVideoPreviewWrap.style.display = 'block';
+      }
+      if (newsVideoStatus) {
+        newsVideoStatus.textContent = '🎬 Выбрано видео: ' + f.name + ' (' + mb + ' МБ) — готово к отправке';
+      }
+      if (!pendingNewsDataUrl) {
+        var frame = await captureVideoFrame(f);
+        if (frame) {
+          pendingVideoAutoFrame = frame;
+          newsPhotoPreview.src = frame;
+        }
+      }
+      showToast('Видео выбрано (' + mb + ' МБ)');
+    });
+  }
+
+  if (clearNewsVideoBtn) {
+    clearNewsVideoBtn.addEventListener('click', function () {
+      pendingVideoFile = null;
+      pendingVideoAutoFrame = null;
+      editingRemovedVideo = true;
+      if (newsVideoInput) newsVideoInput.value = '';
+      if (newsVideoUrlInput) newsVideoUrlInput.value = '';
+      if (newsVideoPreview) { newsVideoPreview.pause(); newsVideoPreview.removeAttribute('src'); }
+      if (newsVideoPreviewWrap) newsVideoPreviewWrap.style.display = 'none';
+      if (newsVideoStatus) newsVideoStatus.textContent = '';
+      if (newsVideoProgressWrap) newsVideoProgressWrap.style.display = 'none';
+      if (!pendingNewsDataUrl) newsPhotoPreview.src = fixPreviewSrc(newsPresetImage.value);
+    });
+  }
+
   function resetNewsForm() {
     editingNewsId = null;
     pendingNewsDataUrl = null;
+    pendingVideoFile = null;
+    pendingVideoAutoFrame = null;
+    editingRemovedVideo = false;
     document.getElementById('newsForm').reset();
     document.getElementById('newsDate').value = new Date().toISOString().slice(0, 10);
     newsPhotoPreview.src = '../images/chapel-current.jpg';
+    if (newsVideoPreview) { newsVideoPreview.pause(); newsVideoPreview.removeAttribute('src'); }
+    if (newsVideoPreviewWrap) newsVideoPreviewWrap.style.display = 'none';
+    if (newsVideoStatus) newsVideoStatus.textContent = '';
+    if (newsVideoProgressWrap) newsVideoProgressWrap.style.display = 'none';
+    if (newsVideoProgressBar) newsVideoProgressBar.style.width = '0%';
     document.getElementById('newsFormHeading').textContent = 'Опубликовать новую запись';
     document.getElementById('newsSubmitBtn').textContent = '✓ Опубликовать новость на сайте';
     document.getElementById('cancelEditNewsBtn').style.display = 'none';
@@ -284,20 +475,40 @@
       var date = document.getElementById('newsDate').value || new Date().toISOString().slice(0, 10);
       var content = document.getElementById('newsContent').value.trim();
       var imagePath = newsPresetImage.value || '/images/chapel-current.jpg';
+      var videoPath = (newsVideoUrlInput && newsVideoUrlInput.value.trim()) || '';
 
       if (pendingNewsDataUrl) {
+        btn.textContent = 'Загрузка фотографии...';
         imagePath = await uploadDataUrlToGitHub(pendingNewsDataUrl, 'news');
+      } else if (pendingVideoAutoFrame) {
+        btn.textContent = 'Создание обложки видео...';
+        imagePath = await uploadDataUrlToGitHub(pendingVideoAutoFrame, 'news-poster');
+      }
+
+      if (pendingVideoFile) {
+        if (newsVideoProgressWrap) newsVideoProgressWrap.style.display = 'block';
+        videoPath = await uploadVideoFileToGitHub(pendingVideoFile, function (pct, label) {
+          if (newsVideoProgressBar) newsVideoProgressBar.style.width = pct + '%';
+          if (newsVideoStatus) newsVideoStatus.textContent = label;
+          btn.textContent = label;
+        });
       }
 
       var sum = content.replace(/\s+/g, ' ').slice(0, 175) + (content.length > 175 ? '...' : '');
       if (editingNewsId) {
         var idx = siteState.news.findIndex(function (x) { return x.id === editingNewsId; });
         if (idx !== -1) {
-          if (!pendingNewsDataUrl && siteState.news[idx].image) imagePath = siteState.news[idx].image;
+          if (!pendingNewsDataUrl && !pendingVideoAutoFrame && siteState.news[idx].image) {
+            imagePath = siteState.news[idx].image;
+          }
+          if (!pendingVideoFile && !videoPath && !editingRemovedVideo && siteState.news[idx].video) {
+            videoPath = siteState.news[idx].video;
+          }
           siteState.news[idx] = Object.assign({}, siteState.news[idx], {
-            title: title, category: category, date: date, summary: sum, content: content, image: imagePath
+            title: title, category: category, date: date, summary: sum, content: content, image: imagePath, video: videoPath || ''
           });
         }
+        btn.textContent = 'Обновление ленты новостей...';
         await saveStateToGitHub('Обновлена новость: ' + title);
         showToast('Новость обновлена! Появится на сайте через 20–30 сек.');
       } else {
@@ -306,8 +517,9 @@
           slug += '-' + String(Date.now()).slice(-4);
         }
         siteState.news.unshift({
-          id: slug, title: title, category: category, date: date, summary: sum, content: content, image: imagePath
+          id: slug, title: title, category: category, date: date, summary: sum, content: content, image: imagePath, video: videoPath || ''
         });
+        btn.textContent = 'Публикация записи...';
         await saveStateToGitHub('Опубликована новость: ' + title);
         showToast('Новость опубликована! Появится на сайте через 20–30 сек.');
       }
@@ -331,7 +543,7 @@
     wrap.innerHTML = items.map(function (n) {
       return '<div class="admin-news-row">' +
         '<img src="' + escapeHtml(fixPreviewSrc(n.image)) + '" alt="" class="admin-news-thumb">' +
-        '<div><div style="font-size:0.8rem;color:var(--gold);font-weight:700;">' + escapeHtml(n.date) + ' · ' + escapeHtml(n.category) + '</div>' +
+        '<div><div style="font-size:0.8rem;color:var(--gold);font-weight:700;">' + escapeHtml(n.date) + ' · ' + escapeHtml(n.category) + (n.video ? ' · 🎬 Видео' : '') + '</div>' +
         '<div style="font-weight:700;color:var(--bg-dark);">' + escapeHtml(n.title) + '</div></div>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
           '<button type="button" class="btn-sm" data-edit="' + escapeHtml(n.id) + '">Изменить</button>' +
@@ -345,11 +557,32 @@
         if (!item) return;
         editingNewsId = item.id;
         pendingNewsDataUrl = null;
+        pendingVideoFile = null;
+        pendingVideoAutoFrame = null;
+        editingRemovedVideo = false;
         document.getElementById('newsTitle').value = item.title;
         document.getElementById('newsCategory').value = item.category || 'Приходская жизнь';
         document.getElementById('newsDate').value = item.date || '';
         document.getElementById('newsContent').value = item.content || '';
         newsPhotoPreview.src = fixPreviewSrc(item.image);
+        if (item.video) {
+          if (/^https?:\/\//i.test(item.video) && !/\.(mp4|webm|mov|m4v)(\?|$)/i.test(item.video)) {
+            if (newsVideoUrlInput) newsVideoUrlInput.value = item.video;
+            if (newsVideoPreviewWrap) newsVideoPreviewWrap.style.display = 'none';
+            if (newsVideoStatus) newsVideoStatus.textContent = '🎬 Прикреплена ссылка на видео: ' + item.video;
+          } else {
+            if (newsVideoUrlInput) newsVideoUrlInput.value = '';
+            if (newsVideoPreview && newsVideoPreviewWrap) {
+              newsVideoPreview.src = fixPreviewSrc(item.video);
+              newsVideoPreviewWrap.style.display = 'block';
+            }
+            if (newsVideoStatus) newsVideoStatus.textContent = '🎬 Прикреплено видео (' + item.video + ')';
+          }
+        } else {
+          if (newsVideoUrlInput) newsVideoUrlInput.value = '';
+          if (newsVideoPreviewWrap) newsVideoPreviewWrap.style.display = 'none';
+          if (newsVideoStatus) newsVideoStatus.textContent = '';
+        }
         document.getElementById('newsFormHeading').textContent = 'Редактирование записи';
         document.getElementById('newsSubmitBtn').textContent = '💾 Сохранить изменения';
         document.getElementById('cancelEditNewsBtn').style.display = 'inline-flex';
