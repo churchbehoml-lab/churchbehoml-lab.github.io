@@ -78,14 +78,38 @@
     });
   }
 
+  function syncCopyImmediate(text) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;top:0;left:-9999px;opacity:0;';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    } catch (_) {}
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try { navigator.clipboard.writeText(text).catch(function () {}); } catch (_) {}
+    }
+  }
+
   document.addEventListener('click', function (e) {
     const eposBtn = e.target && e.target.closest && e.target.closest('#copyEposBtn');
     if (eposBtn) {
       copyText(eposBtn.dataset.epos || '30729-1-1', eposBtn, '✓ Счёт 30729-1-1 скопирован!');
     }
     const mirBtn = e.target && e.target.closest && e.target.closest('#russiaMirPayBtn');
-    if (mirBtn && navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(mirBtn.dataset.epos || '30729-1-1').catch(function () {});
+    if (mirBtn) {
+      e.preventDefault();
+      const code = mirBtn.dataset.epos || '30729-1-1';
+      syncCopyImmediate(code);
+      const orig = mirBtn.textContent;
+      mirBtn.textContent = '✓ Счёт ' + code + ' скопирован! Открываем шлюз...';
+      setTimeout(function () { mirBtn.textContent = orig; }, 3500);
+      window.open(mirBtn.getAttribute('href') || 'https://erip.paritetbank.by/', '_blank', 'noopener');
     }
   });
 
