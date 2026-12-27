@@ -5,12 +5,12 @@
   if (menuBtn && mainNav) {
     menuBtn.addEventListener('click', function () {
       const isOpen = mainNav.classList.toggle('open');
-      menuBtn.textContent = isOpen ? '✕ Закрыть' : '☰ Меню';
+      const isEn = window.currentBegomlLang === 'en'; menuBtn.textContent = isOpen ? (isEn ? '✕ Close' : '✕ Закрыть') : (isEn ? '☰ Menu' : '☰ Меню');
     });
     mainNav.querySelectorAll('a').forEach(function (link) {
       link.addEventListener('click', function () {
         mainNav.classList.remove('open');
-        menuBtn.textContent = '☰ Меню';
+        menuBtn.textContent = window.currentBegomlLang === 'en' ? '☰ Menu' : '☰ Меню';
       });
     });
   }
@@ -74,7 +74,7 @@
   const copyReqBtn = document.getElementById('copyRequisitesBtn');
   if (copyReqBtn) {
     copyReqBtn.addEventListener('click', function () {
-      copyText(copyReqBtn.dataset.requisites || '', copyReqBtn, '✓ Реквизиты скопированы!');
+      copyText(copyReqBtn.dataset.requisites || '', copyReqBtn, window.currentBegomlLang === 'en' ? '✓ Bank details copied!' : '✓ Реквизиты скопированы!');
     });
   }
 
@@ -99,7 +99,7 @@
   document.addEventListener('click', function (e) {
     const eposBtn = e.target && e.target.closest && e.target.closest('#copyEposBtn');
     if (eposBtn) {
-      copyText(eposBtn.dataset.epos || '30729-1-1', eposBtn, '✓ Счёт 30729-1-1 скопирован!');
+      copyText(eposBtn.dataset.epos || '30729-1-1', eposBtn, window.currentBegomlLang === 'en' ? '✓ Code 30729-1-1 copied!' : '✓ Счёт 30729-1-1 скопирован!');
     }
     const mirBtn = e.target && e.target.closest && e.target.closest('#russiaMirPayBtn');
     if (mirBtn) {
@@ -107,7 +107,7 @@
       const code = mirBtn.dataset.epos || '30729-1-1';
       syncCopyImmediate(code);
       const orig = mirBtn.textContent;
-      mirBtn.textContent = '✓ Счёт ' + code + ' скопирован! Открываем шлюз...';
+      mirBtn.textContent = window.currentBegomlLang === 'en' ? ('✓ Code ' + code + ' copied! Opening gateway...') : ('✓ Счёт ' + code + ' скопирован! Открываем шлюз...');
       setTimeout(function () { mirBtn.textContent = orig; }, 3500);
       window.open(mirBtn.getAttribute('href') || 'https://erip.paritetbank.by/', '_blank', 'noopener');
     }
@@ -116,7 +116,7 @@
   const copyCoordsBtn = document.getElementById('copyCoordsBtn');
   if (copyCoordsBtn) {
     copyCoordsBtn.addEventListener('click', function () {
-      copyText(copyCoordsBtn.dataset.coords || '', copyCoordsBtn, '✓ Координаты скопированы!');
+      copyText(copyCoordsBtn.dataset.coords || '', copyCoordsBtn, window.currentBegomlLang === 'en' ? '✓ Coordinates copied!' : '✓ Координаты скопированы!');
     });
   }
 
