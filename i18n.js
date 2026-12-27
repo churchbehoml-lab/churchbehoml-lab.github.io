@@ -240,20 +240,21 @@
     var origTrim = (el.dataset.ruOrigText || '').trim();
     if (lang === 'en') {
       if (EXACT_TEXT_EN[origTrim]) {
-        el.textContent = EXACT_TEXT_EN[origTrim];
+        if (el.textContent !== EXACT_TEXT_EN[origTrim]) el.textContent = EXACT_TEXT_EN[origTrim];
         return;
       }
       var dtEn = translateRuDate(origTrim);
       if (dtEn) {
-        el.textContent = dtEn;
+        if (el.textContent !== dtEn) el.textContent = dtEn;
         return;
       }
       if (/^©\s*\d{4}/.test(origTrim) && origTrim.indexOf('Все права защищены') !== -1) {
         var yr = origTrim.match(/\d{4}/)[0];
-        el.textContent = '© ' + yr + ' Parish of All Saints Church in Begoml. All rights reserved.';
+        var copyEn = '© ' + yr + ' Parish of All Saints Church in Begoml. All rights reserved.';
+        if (el.textContent !== copyEn) el.textContent = copyEn;
       }
     } else if (el.dataset.ruTextSaved === '1') {
-      el.textContent = el.dataset.ruOrigText;
+      if (el.textContent !== el.dataset.ruOrigText) el.textContent = el.dataset.ruOrigText;
     }
   }
 
@@ -557,24 +558,6 @@
     injectHeaderSwitcher();
     if (window.currentBegomlLang === 'en') {
       applyBegomlLang('en');
-    }
-
-    // Observe dynamic hydration containers (news, schedule, articleContainer)
-    var watchTargets = [
-      document.querySelector('.news-grid'),
-      document.querySelector('.schedule-list'),
-      document.getElementById('articleContainer')
-    ].filter(Boolean);
-
-    if (watchTargets.length && window.MutationObserver) {
-      var obs = new MutationObserver(function () {
-        if (!isApplying && window.currentBegomlLang === 'en') {
-          applyBegomlLang('en');
-        }
-      });
-      watchTargets.forEach(function (t) {
-        obs.observe(t, { childList: true, subtree: true });
-      });
     }
   }
 

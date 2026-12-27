@@ -300,6 +300,8 @@
           existingEpos.style.display = 'none';
         }
       }
-    })
-    .catch(function () {});
+          if (window.applyBegomlLang && window.currentBegomlLang === "en") {
+        window.applyBegomlLang("en");
+      }
+    }).catch(function () {});
 })();
